@@ -23,27 +23,29 @@ jobs:
           distribution: 'temurin'
           java-version: '11'
 
-      - name: Fetch payload
-        run: |
-          mkdir -p ./autogen/input/
-          curl -L# "${{ github.event.inputs.payload }}" > ./autogen/input/payload.zip
-       
-      - name: Unzip payload
-        run: |
-          unzip ./autogen/input/payload.zip -d ./autogen/input/
-          rm ./autogen/input/payload.zip
-      
       - name: Install dependencies
         run: |
           sudo apt update -y
           sudo apt install -y xmlstarlet
-      
+
+      - name: Fetch payload
+        run: |
+          mkdir -p ./autogen/input/
+          curl -L# "${{ github.event.inputs.payload }}" > ./autogen/input/payload.zip
+
+      - name: Unzip payload
+        run: |
+          unzip -o ./autogen/input/payload.zip -d ./autogen/input/
+          rm ./autogen/input/payload.zip
+          cp ./app/src/main/res/values/config.xml ./autogen/input/paprium/config.xml
+          xmlstarlet ed -L -u "/resources/string[@name='config_core']" -v "genesis_plus_gx" ./autogen/input/paprium/config.xml
+
       - name: Run autogen
         run: ./autogen/generate
-        
+
       - name: Compress outputs
         run: zip -vr9 ./autogen/output/output.zip ./autogen/output/*
-          
+
       - name: Get date
         id: date
         run: echo "date=$(date +'%Y-%m-%dT%H-%M-%S')" >> "$GITHUB_OUTPUT"
