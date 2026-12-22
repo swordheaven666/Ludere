@@ -40,11 +40,13 @@ jobs:
           cp ./app/src/main/res/values/config.xml ./autogen/input/paprium/config.xml
           xmlstarlet ed -L -u "/resources/string[@name='config_core']" -v "genesis_plus_gx" ./autogen/input/paprium/config.xml
           if [ -f ./autogen/input/paprium/icon.png ]; then
+            rm -rf ./app/src/main/res/mipmap-anydpi-v26
             for f in ./app/src/main/res/mipmap-*/ic_launcher*.png ./app/src/main/res/mipmap-*/ic_launcher*.webp; do
               [ -f "$f" ] || continue
               size=$(identify -format "%wx%h" "$f")
               convert ./autogen/input/paprium/icon.png -filter point -resize "${size}!" "$f"
             done
+            rm -f ./autogen/input/paprium/icon.png
           fi
 
       - name: Run autogen
