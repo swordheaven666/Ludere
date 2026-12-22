@@ -40,7 +40,22 @@ jobs:
           cp ./app/src/main/res/values/config.xml ./autogen/input/paprium/config.xml
           xmlstarlet ed -L -u "/resources/string[@name='config_core']" -v "genesis_plus_gx" ./autogen/input/paprium/config.xml
           if [ -f ./autogen/input/paprium/icon.png ]; then
-            rm -rf ./app/src/main/res/mipmap-anydpi-v26
+            mkdir -p ./app/src/main/res/drawable-nodpi ./app/src/main/res/mipmap-anydpi-v26
+            convert ./autogen/input/paprium/icon.png -filter point -resize "432x432!" ./app/src/main/res/drawable-nodpi/paprium_icon_fg.png
+            cat << 'EOF' > ./app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/paprium_icon_bg"/>
+              <foreground android:drawable="@drawable/paprium_icon_fg"/>
+          </adaptive-icon>
+          EOF
+            cp ./app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml ./app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+            cat << 'EOF' > ./app/src/main/res/values/paprium_icon_colors.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="paprium_icon_bg">#0e0b29</color>
+          </resources>
+          EOF
             for f in ./app/src/main/res/mipmap-*/ic_launcher*.png ./app/src/main/res/mipmap-*/ic_launcher*.webp; do
               [ -f "$f" ] || continue
               size=$(identify -format "%wx%h" "$f")
