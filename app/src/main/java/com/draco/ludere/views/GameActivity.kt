@@ -18,7 +18,6 @@ import androidx.core.content.ContextCompat
 import com.draco.ludere.R
 import com.draco.ludere.databinding.ActivityGameBinding
 import com.draco.ludere.viewmodels.GameActivityViewModel
-import java.io.File
 
 class GameActivity : AppCompatActivity() {
     private lateinit var binding: ActivityGameBinding
@@ -208,17 +207,6 @@ class GameActivity : AppCompatActivity() {
         viewModel.setupRetroView(this, binding.retroviewContainer)
         viewModel.setupGamePads(binding.leftContainer, binding.rightContainer)
         installSegaSixButtonPad()
-
-        val resetMarker = File(filesDir, "paprium/.reset_done")
-        if (!resetMarker.exists()) {
-            binding.retroviewContainer.postDelayed({
-                if (!isFinishing && !isDestroyed) {
-                    resetCore()
-                    resetMarker.parentFile?.mkdirs()
-                    resetMarker.writeText("ok")
-                }
-            }, 7000L)
-        }
     }
 
     /**
