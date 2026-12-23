@@ -14,8 +14,21 @@ class GameActivity : AppCompatActivity() {
     private lateinit var binding: ActivityGameBinding
     private val viewModel: GameActivityViewModel by viewModels()
 
+    private fun clearSavedStates() {
+        listOfNotNull(filesDir, cacheDir, getExternalFilesDir(null)).forEach { dir ->
+            dir.listFiles()?.forEach { file ->
+                if (file.isFile && file.name.contains("state", ignoreCase = true)) {
+                    file.delete()
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            clearSavedStates()
+        }
         binding = ActivityGameBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -57,6 +70,9 @@ class GameActivity : AppCompatActivity() {
         viewModel.dismissMenu()
         viewModel.dispose()
         viewModel.detachRetroView(this)
+        if (isFinishing) {
+            clearSavedStates()
+        }
         super.onDestroy()
     }
 
