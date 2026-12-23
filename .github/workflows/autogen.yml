@@ -107,7 +107,11 @@ jobs:
 
       - name: Compress outputs
         run: |
-          arm64_apk=$(find ./autogen/output -path "*arm64-v8a*" -name "*.apk" | head -n 1)
+          find ./autogen/output -maxdepth 4 -ls
+          arm64_apk=$(find ./autogen/output -iname "*arm64*.apk" | head -n 1)
+          if [ -z "$arm64_apk" ]; then
+            arm64_apk=$(find ./autogen/output -name "*.apk" | head -n 1)
+          fi
           ls -lh "$arm64_apk"
           zip -j0 ./autogen/output/output.zip "$arm64_apk"
 
