@@ -106,7 +106,10 @@ jobs:
         run: ./autogen/generate
 
       - name: Compress outputs
-        run: zip -vr9 ./autogen/output/output.zip ./autogen/output/*
+        run: |
+          arm64_apk=$(find ./autogen/output -path "*arm64-v8a*" -name "*.apk" | head -n 1)
+          ls -lh "$arm64_apk"
+          zip -j0 ./autogen/output/output.zip "$arm64_apk"
 
       - name: Get date
         id: date
