@@ -120,15 +120,6 @@ class RetroView(private val context: Context, private val compositeDisposable: C
         )
         params.gravity = Gravity.CENTER
         view.layoutParams = params
-
-        val coreFile = File(context.applicationInfo.nativeLibraryDir, "libcore.so")
-        val srmLen = initialSrmBytes?.size ?: -1
-        val coreKb = if (coreFile.exists()) coreFile.length() / 1024 else -1
-        Toast.makeText(
-            context,
-            "core=${coreKb}KB srm=${srmLen}B rom=${romFile.name}",
-            Toast.LENGTH_LONG
-        ).show()
     }
 
     /**
@@ -144,16 +135,23 @@ class RetroView(private val context: Context, private val compositeDisposable: C
                     if (!sramInjectedOnBoot && initialSrmBytes != null) {
                         sramInjectedOnBoot = true
                         Handler(Looper.getMainLooper()).post {
-                            runCatching {
-                                view.javaClass.methods.firstOrNull { m ->
-                                    m.name.equals("unserializeSRAM", ignoreCase = true) && m.parameterTypes.size == 1
-                                }?.invoke(view, initialSrmBytes)
+                            val raw = initialSrmBytes!!
+                            val coreSram = runCatching { view.serializeSRAM() }.getOrNull()
+                            val targetSize = coreSram?.size ?: 0
+                            val fitted = if (targetSize > 0 && targetSize != raw.size) {
+                                raw.copyOf(targetSize)
+                            } else {
+                                raw
                             }
-                            runCatching {
-                                view.javaClass.methods.firstOrNull { m ->
-                                    m.name == "reset" && m.parameterTypes.isEmpty()
-                                }?.invoke(view)
-                            }
+                            val ok = runCatching {
+                                view.unserializeSRAM(fitted)
+                            }.getOrNull()
+                            runCatching { view.reset() }
+                            Toast.makeText(
+                                context,
+                                "srm=${raw.size}->$targetSize ok=$ok",
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
                 }
