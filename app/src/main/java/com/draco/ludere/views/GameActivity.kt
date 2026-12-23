@@ -1,12 +1,20 @@
 package com.draco.ludere.views
 
+import android.annotation.SuppressLint
 import android.app.Service
+import android.graphics.drawable.GradientDrawable
 import android.hardware.input.InputManager
 import android.os.Bundle
+import android.view.Gravity
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.draco.ludere.R
 import com.draco.ludere.databinding.ActivityGameBinding
 import com.draco.ludere.viewmodels.GameActivityViewModel
 
@@ -22,6 +30,117 @@ class GameActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun dispatchPadKey(action: Int, keyCode: Int) {
+        val event = KeyEvent(
+            0L,
+            0L,
+            action,
+            keyCode,
+            0,
+            0,
+            0,
+            0,
+            KeyEvent.FLAG_FROM_SYSTEM,
+            InputDevice.SOURCE_GAMEPAD
+        )
+        viewModel.processKeyEvent(keyCode, event)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun createPadButton(
+        label: String,
+        keyCode: Int,
+        sizeDp: Int,
+        pill: Boolean = false
+    ): TextView {
+        val normalColor = ContextCompat.getColor(this, R.color.gamepad_button_color)
+        val pressedColor = ContextCompat.getColor(this, R.color.gamepad_pressed_color)
+        val textColor = ContextCompat.getColor(this, R.color.gamepad_icon_color)
+
+        val bg = GradientDrawable().apply {
+            shape = if (pill) GradientDrawable.RECTANGLE else GradientDrawable.OVAL
+            if (pill) cornerRadius = dp(18).toFloat()
+            setColor(normalColor)
+        }
+
+        return TextView(this).apply {
+            text = label
+            setTextColor(textColor)
+            textSize = if (pill) 11f else 15f
+            gravity = Gravity.CENTER
+            background = bg
+            layoutParams = LinearLayout.LayoutParams(
+                if (pill) dp(64) else dp(sizeDp),
+                if (pill) dp(30) else dp(sizeDp)
+            ).apply {
+                val m = dp(5)
+                setMargins(m, m, m, m)
+            }
+            var isDown = false
+            setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                        if (!isDown) {
+                            isDown = true
+                            bg.setColor(pressedColor)
+                            dispatchPadKey(KeyEvent.ACTION_DOWN, keyCode)
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
+                        if (isDown) {
+                            isDown = false
+                            bg.setColor(normalColor)
+                            dispatchPadKey(KeyEvent.ACTION_UP, keyCode)
+                        }
+                        true
+                    }
+                    else -> true
+                }
+            }
+        }
+    }
+
+    private fun installSegaSixButtonPad() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
+            setPadding(dp(4), dp(4), dp(8), dp(4))
+        }
+
+        val serviceRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(createPadButton("MODE", KeyEvent.KEYCODE_BUTTON_SELECT, 30, pill = true))
+            addView(createPadButton("START", KeyEvent.KEYCODE_BUTTON_START, 30, pill = true))
+        }
+
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(createPadButton("X", KeyEvent.KEYCODE_BUTTON_L1, 46))
+            addView(createPadButton("Y", KeyEvent.KEYCODE_BUTTON_X, 46))
+            addView(createPadButton("Z", KeyEvent.KEYCODE_BUTTON_R1, 46))
+        }
+
+        val bottomRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(createPadButton("A", KeyEvent.KEYCODE_BUTTON_Y, 54))
+            addView(createPadButton("B", KeyEvent.KEYCODE_BUTTON_B, 54))
+            addView(createPadButton("C", KeyEvent.KEYCODE_BUTTON_A, 54))
+        }
+
+        root.addView(serviceRow)
+        root.addView(topRow)
+        root.addView(bottomRow)
+
+        binding.rightContainer.removeAllViews()
+        binding.rightContainer.addView(root)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,6 +163,7 @@ class GameActivity : AppCompatActivity() {
         viewModel.prepareMenu(this)
         viewModel.setupRetroView(this, binding.retroviewContainer)
         viewModel.setupGamePads(binding.leftContainer, binding.rightContainer)
+        installSegaSixButtonPad()
     }
 
     /**
