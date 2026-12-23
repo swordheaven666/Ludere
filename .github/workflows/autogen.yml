@@ -39,6 +39,12 @@ jobs:
           rm ./autogen/input/payload.zip
           cp ./app/src/main/res/values/config.xml ./autogen/input/paprium/config.xml
           xmlstarlet ed -L -u "/resources/string[@name='config_core']" -v "genesis_plus_gx" ./autogen/input/paprium/config.xml
+          for flag in config_gamepad_a config_gamepad_b config_gamepad_x config_gamepad_y config_gamepad_l1 config_gamepad_r1 config_gamepad_start config_gamepad_select; do
+            xmlstarlet ed -L \
+              -u "/resources/bool[@name='$flag']" -v "true" \
+              -u "/resources/string[@name='$flag']" -v "true" \
+              ./autogen/input/paprium/config.xml
+          done
           if [ -f ./autogen/input/paprium/icon.png ]; then
             mkdir -p ./app/src/main/res/drawable-nodpi ./app/src/main/res/mipmap-anydpi-v26
             convert ./autogen/input/paprium/icon.png -filter point -resize "432x432!" ./app/src/main/res/drawable-nodpi/paprium_icon_fg.png
