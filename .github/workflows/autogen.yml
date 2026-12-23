@@ -107,13 +107,17 @@ jobs:
 
       - name: Compress outputs
         run: |
-          find ./autogen/output -maxdepth 4 -ls
-          arm64_apk=$(find ./autogen/output -iname "*arm64*.apk" | head -n 1)
-          if [ -z "$arm64_apk" ]; then
-            arm64_apk=$(find ./autogen/output -name "*.apk" | head -n 1)
+          find ./autogen/output -name "*.apk" -ls
+          target_apk=$(find ./autogen/output -iname "*arm64*release*.apk" | head -n 1)
+          if [ -z "$target_apk" ]; then
+            target_apk=$(find ./autogen/output -iname "*arm64*.apk" | head -n 1)
           fi
-          ls -lh "$arm64_apk"
-          zip -j0 ./autogen/output/output.zip "$arm64_apk"
+          if [ -z "$target_apk" ]; then
+            target_apk=$(find ./autogen/output -iname "*universal*.apk" | head -n 1)
+          fi
+          echo "SELECTED_APK=$target_apk"
+          ls -lh "$target_apk"
+          zip -j0 ./autogen/output/output.zip "$target_apk"
 
       - name: Get date
         id: date
