@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import com.draco.ludere.R
 import com.draco.ludere.databinding.ActivityGameBinding
 import com.draco.ludere.viewmodels.GameActivityViewModel
+import java.io.File
 
 class GameActivity : AppCompatActivity() {
     private lateinit var binding: ActivityGameBinding
@@ -31,6 +32,13 @@ class GameActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun resetCore() {
+        val retro = binding.retroviewContainer.getChildAt(0) ?: return
+        retro.javaClass.methods.firstOrNull {
+            it.name == "reset" && it.parameterTypes.isEmpty()
+        }?.invoke(retro)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -56,7 +64,8 @@ class GameActivity : AppCompatActivity() {
         label: String,
         keyCode: Int,
         sizeDp: Int,
-        pill: Boolean = false
+        pill: Boolean = false,
+        longPressReset: Boolean = false
     ): TextView {
         val normalColor = ContextCompat.getColor(this, R.color.gamepad_button_color)
         val pressedColor = ContextCompat.getColor(this, R.color.gamepad_pressed_color)
@@ -82,19 +91,28 @@ class GameActivity : AppCompatActivity() {
                 setMargins(m, m, m, m)
             }
             var isDown = false
-            setOnTouchListener { _, event ->
+            val resetRunnable = Runnable {
+                if (isDown && longPressReset) {
+                    resetCore()
+                }
+            }
+            setOnTouchListener { v, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                         if (!isDown) {
                             isDown = true
                             bg.setColor(pressedColor)
                             dispatchPadKey(KeyEvent.ACTION_DOWN, keyCode)
+                            if (longPressReset) {
+                                v.postDelayed(resetRunnable, 1500L)
+                            }
                         }
                         true
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
                         if (isDown) {
                             isDown = false
+                            v.removeCallbacks(resetRunnable)
                             bg.setColor(normalColor)
                             dispatchPadKey(KeyEvent.ACTION_UP, keyCode)
                         }
@@ -135,7 +153,13 @@ class GameActivity : AppCompatActivity() {
         binding.rightContainer.removeAllViews()
         binding.rightContainer.addView(root)
 
-        val startBtn = createPadButton("START", KeyEvent.KEYCODE_BUTTON_START, 30, pill = true).apply {
+        val startBtn = createPadButton(
+            "START",
+            KeyEvent.KEYCODE_BUTTON_START,
+            30,
+            pill = true,
+            longPressReset = true
+        ).apply {
             tag = "corner_service_btn"
             layoutParams = RelativeLayout.LayoutParams(dp(64), dp(30)).apply {
                 addRule(RelativeLayout.ALIGN_PARENT_TOP)
@@ -184,6 +208,17 @@ class GameActivity : AppCompatActivity() {
         viewModel.setupRetroView(this, binding.retroviewContainer)
         viewModel.setupGamePads(binding.leftContainer, binding.rightContainer)
         installSegaSixButtonPad()
+
+        val resetMarker = File(filesDir, "paprium/.reset_done")
+        if (!resetMarker.exists()) {
+            binding.retroviewContainer.postDelayed({
+                if (!isFinishing && !isDestroyed) {
+                    resetCore()
+                    resetMarker.parentFile?.mkdirs()
+                    resetMarker.writeText("ok")
+                }
+            }, 7000L)
+        }
     }
 
     /**
