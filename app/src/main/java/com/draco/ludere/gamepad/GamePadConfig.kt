@@ -16,42 +16,42 @@ class GamePadConfig(
     companion object {
         val BUTTON_START = ButtonConfig(
             id = KeyEvent.KEYCODE_BUTTON_START,
-            label = "+"
+            label = "START"
         )
 
-        val BUTTON_SELECT = ButtonConfig(
+        val BUTTON_MODE = ButtonConfig(
             id = KeyEvent.KEYCODE_BUTTON_SELECT,
-            label = "-"
+            label = "MODE"
         )
 
-        val BUTTON_L1 = ButtonConfig(
-            id = KeyEvent.KEYCODE_BUTTON_L1,
-            label = "L"
-        )
-
-        val BUTTON_R1 = ButtonConfig(
-            id = KeyEvent.KEYCODE_BUTTON_R1,
-            label = "R"
-        )
-
-        val BUTTON_A = ButtonConfig(
-            id = KeyEvent.KEYCODE_BUTTON_A,
+        val BUTTON_SEGA_A = ButtonConfig(
+            id = KeyEvent.KEYCODE_BUTTON_Y,
             label = "A"
         )
 
-        val BUTTON_B = ButtonConfig(
+        val BUTTON_SEGA_B = ButtonConfig(
             id = KeyEvent.KEYCODE_BUTTON_B,
             label = "B"
         )
 
-        val BUTTON_X = ButtonConfig(
-            id = KeyEvent.KEYCODE_BUTTON_X,
+        val BUTTON_SEGA_C = ButtonConfig(
+            id = KeyEvent.KEYCODE_BUTTON_A,
+            label = "C"
+        )
+
+        val BUTTON_SEGA_X = ButtonConfig(
+            id = KeyEvent.KEYCODE_BUTTON_L1,
             label = "X"
         )
 
-        val BUTTON_Y = ButtonConfig(
-            id = KeyEvent.KEYCODE_BUTTON_Y,
+        val BUTTON_SEGA_Y = ButtonConfig(
+            id = KeyEvent.KEYCODE_BUTTON_X,
             label = "Y"
+        )
+
+        val BUTTON_SEGA_Z = ButtonConfig(
+            id = KeyEvent.KEYCODE_BUTTON_R1,
+            label = "Z"
         )
 
         val LEFT_DPAD = PrimaryDialConfig.Cross(CrossConfig(0))
@@ -70,10 +70,7 @@ class GamePadConfig(
         theme = radialGamePadTheme,
         sockets = 12,
         primaryDial = if (resources.getBoolean(R.bool.config_left_analog)) LEFT_ANALOG else LEFT_DPAD,
-        secondaryDials = listOfNotNull(
-            SecondaryDialConfig.SingleButton(4, 1, BUTTON_L1).takeIf { resources.getBoolean(R.bool.config_gamepad_l1) },
-            SecondaryDialConfig.SingleButton(10, 1, BUTTON_SELECT).takeIf { resources.getBoolean(R.bool.config_gamepad_select) },
-        )
+        secondaryDials = emptyList()
     )
 
     val right = RadialGamePadConfig(
@@ -82,14 +79,16 @@ class GamePadConfig(
         sockets = 12,
         primaryDial = PrimaryDialConfig.PrimaryButtons(
             dials = listOfNotNull(
-                BUTTON_A.takeIf { resources.getBoolean(R.bool.config_gamepad_a) },
-                BUTTON_X.takeIf { resources.getBoolean(R.bool.config_gamepad_x) },
-                BUTTON_Y.takeIf { resources.getBoolean(R.bool.config_gamepad_y) },
-                BUTTON_B.takeIf { resources.getBoolean(R.bool.config_gamepad_b) }
+                BUTTON_SEGA_C.takeIf { resources.getBoolean(R.bool.config_gamepad_a) },
+                BUTTON_SEGA_Y.takeIf { resources.getBoolean(R.bool.config_gamepad_x) },
+                BUTTON_SEGA_A.takeIf { resources.getBoolean(R.bool.config_gamepad_y) },
+                BUTTON_SEGA_B.takeIf { resources.getBoolean(R.bool.config_gamepad_b) }
             )
         ),
         secondaryDials = listOfNotNull(
-            SecondaryDialConfig.SingleButton(2, 1, BUTTON_R1).takeIf { resources.getBoolean(R.bool.config_gamepad_r1) },
+            SecondaryDialConfig.SingleButton(4, 1, BUTTON_SEGA_X).takeIf { resources.getBoolean(R.bool.config_gamepad_l1) },
+            SecondaryDialConfig.SingleButton(2, 1, BUTTON_SEGA_Z).takeIf { resources.getBoolean(R.bool.config_gamepad_r1) },
+            SecondaryDialConfig.SingleButton(10, 1, BUTTON_MODE).takeIf { resources.getBoolean(R.bool.config_gamepad_select) },
             SecondaryDialConfig.SingleButton(8, 1, BUTTON_START).takeIf { resources.getBoolean(R.bool.config_gamepad_start) },
         )
     )
