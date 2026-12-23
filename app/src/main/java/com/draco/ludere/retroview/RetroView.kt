@@ -49,13 +49,30 @@ class RetroView(private val context: Context, private val compositeDisposable: C
             targetDir.mkdirs()
             marker.writeText("ok")
         }
-        return targetDir.walkTopDown().first { file ->
+
+        val romFile = targetDir.walkTopDown().first { file ->
             file.isFile && (
                 file.extension.equals("bin", ignoreCase = true) ||
                     file.extension.equals("md", ignoreCase = true) ||
                     file.extension.equals("gen", ignoreCase = true)
                 )
         }
+
+        val bundledSrm = targetDir.walkTopDown().firstOrNull { file ->
+            file.isFile && file.extension.equals("srm", ignoreCase = true)
+        }
+        if (bundledSrm != null) {
+            if (!storage.sram.exists()) {
+                storage.sram.parentFile?.mkdirs()
+                bundledSrm.copyTo(storage.sram, overwrite = false)
+            }
+            val sidecarSrm = File(romFile.parentFile, "${romFile.nameWithoutExtension}.srm")
+            if (!sidecarSrm.exists()) {
+                bundledSrm.copyTo(sidecarSrm, overwrite = false)
+            }
+        }
+
+        return romFile
     }
 
     private val retroViewData = GLRetroViewData(context).apply {
