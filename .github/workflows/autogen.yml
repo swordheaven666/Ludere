@@ -26,16 +26,24 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update -y
-          sudo apt install -y xmlstarlet imagemagick
+          sudo apt install -y xmlstarlet imagemagick p7zip-full python3-pip
+          pip3 install --break-system-packages gdown
 
       - name: Fetch payload
         run: |
           mkdir -p ./autogen/input/
-          curl -L# "${{ github.event.inputs.payload }}" > ./autogen/input/payload.zip
+          url="${{ github.event.inputs.payload }}"
+          if echo "$url" | grep -qE "drive\.(usercontent\.)?google\.com"; then
+            gdown --fuzzy "$url" -O ./autogen/input/payload.zip
+          else
+            curl -L# "$url" -o ./autogen/input/payload.zip
+          fi
+          ls -lh ./autogen/input/payload.zip
+          file ./autogen/input/payload.zip
 
       - name: Unzip payload
         run: |
-          unzip -o ./autogen/input/payload.zip -d ./autogen/input/
+          7z x -y ./autogen/input/payload.zip -o./autogen/input/
           rm ./autogen/input/payload.zip
           cp ./app/src/main/res/values/config.xml ./autogen/input/paprium/config.xml
           xmlstarlet ed -L -u "/resources/string[@name='config_core']" -v "genesis_plus_gx" ./autogen/input/paprium/config.xml
