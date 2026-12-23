@@ -50,13 +50,11 @@ class RetroView(private val context: Context, private val compositeDisposable: C
 
     private fun resolvePapriumRom(): File {
         val targetDir = File(context.filesDir, "paprium")
-        val marker = File(targetDir, ".ready")
-        if (!marker.exists()) {
+        val marker = File(targetDir, ".ready_v2")
+        val firstUnpack = !marker.exists()
+        if (firstUnpack) {
             targetDir.deleteRecursively()
             copyAssetTree("paprium", targetDir)
-            targetDir.walkTopDown()
-                .filter { it.isFile && it.extension.equals("srm", ignoreCase = true) }
-                .forEach { it.delete() }
             targetDir.mkdirs()
             marker.writeText("ok")
         }
@@ -71,9 +69,14 @@ class RetroView(private val context: Context, private val compositeDisposable: C
 
         val romDir = romFile.parentFile ?: targetDir
         val activeSrm = File(romDir, "${romFile.nameWithoutExtension}.srm")
+        val bundledSrm = targetDir.walkTopDown().firstOrNull { file ->
+            file.isFile && file.extension.equals("srm", ignoreCase = true) && file.length() > 0L
+        }
 
         val savedBytes = when {
-            activeSrm.exists() && activeSrm.length() > 0L -> activeSrm.readBytes()
+            !firstUnpack && activeSrm.exists() && activeSrm.length() > 0L -> activeSrm.readBytes()
+            !firstUnpack && storage.sram.exists() && storage.sram.length() > 0L -> storage.sram.readBytes()
+            bundledSrm != null -> bundledSrm.readBytes()
             storage.sram.exists() && storage.sram.length() > 0L -> storage.sram.readBytes()
             else -> null
         }
@@ -81,6 +84,9 @@ class RetroView(private val context: Context, private val compositeDisposable: C
         if (savedBytes != null) {
             initialSrmBytes = savedBytes
             lastSavedHash = savedBytes.contentHashCode()
+            activeSrm.writeBytes(savedBytes)
+            storage.sram.parentFile?.mkdirs()
+            storage.sram.writeBytes(savedBytes)
         }
 
         return romFile
@@ -119,16 +125,26 @@ class RetroView(private val context: Context, private val compositeDisposable: C
     }
 
     fun saveSram() {
-        val current = runCatching { view.serializeSRAM() }.getOrNull() ?: return
-        if (current.isEmpty()) return
-        val hash = current.contentHashCode()
-        if (hash == lastSavedHash) return
-        lastSavedHash = hash
-        runCatching {
-            storage.sram.parentFile?.mkdirs()
-            storage.sram.writeBytes(current)
-            activeSrm.parentFile?.mkdirs()
-            activeSrm.writeBytes(current)
+        view.queueEvent {
+            try {
+                val current = view.serializeSRAM()
+                if (current.isEmpty()) return@queueEvent
+                val hash = current.contentHashCode()
+                if (hash == lastSavedHash) return@queueEvent
+                lastSavedHash = hash
+                storage.sram.parentFile?.mkdirs()
+                storage.sram.writeBytes(current)
+                activeSrm.parentFile?.mkdirs()
+                activeSrm.writeBytes(current)
+                val nz = current.count { it.toInt() != 0 }
+                mainHandler.post {
+                    Toast.makeText(context, "SAVED ${current.size}b nz=$nz", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Throwable) {
+                mainHandler.post {
+                    Toast.makeText(context, "SAVE ERR: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
 
@@ -141,7 +157,7 @@ class RetroView(private val context: Context, private val compositeDisposable: C
                     _frameRendered.postValue(true)
                     if (!sramCheckedOnBoot) {
                         sramCheckedOnBoot = true
-                        mainHandler.post {
+                        view.queueEvent {
                             val raw = initialSrmBytes
                             val coreBefore = runCatching { view.serializeSRAM() }.getOrNull()
                             val fileNz = raw?.count { b -> b.toInt() != 0 } ?: -1
@@ -149,12 +165,14 @@ class RetroView(private val context: Context, private val compositeDisposable: C
                             if (raw != null && fileNz > 0 && coreNz == 0) {
                                 runCatching { view.unserializeSRAM(raw) }
                             }
-                            Toast.makeText(
-                                context,
-                                "fileNz=$fileNz coreNz=$coreNz",
-                                Toast.LENGTH_LONG
-                            ).show()
-                            mainHandler.postDelayed(autoSaveTask, 2000L)
+                            mainHandler.post {
+                                Toast.makeText(
+                                    context,
+                                    "fileNz=$fileNz coreNz=$coreNz",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                mainHandler.postDelayed(autoSaveTask, 2000L)
+                            }
                         }
                     }
                 }
