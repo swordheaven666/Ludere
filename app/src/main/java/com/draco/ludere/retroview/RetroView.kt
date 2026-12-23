@@ -23,6 +23,8 @@ class RetroView(private val context: Context, private val compositeDisposable: C
     private val _frameRendered = MutableLiveData(false)
     val frameRendered: LiveData<Boolean> = _frameRendered
 
+    private var initialSrmBytes: ByteArray? = null
+
     private fun copyAssetTree(assetPath: String, outDir: File) {
         val entries = context.assets.list(assetPath) ?: return
         if (entries.isEmpty()) {
@@ -36,6 +38,17 @@ class RetroView(private val context: Context, private val compositeDisposable: C
             outDir.mkdirs()
             for (name in entries) {
                 copyAssetTree("$assetPath/$name", File(outDir, name))
+            }
+        }
+    }
+
+    private fun setOptionalDir(target: Any, names: List<String>, path: String) {
+        for (name in names) {
+            val field = target.javaClass.declaredFields.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            if (field != null) {
+                field.isAccessible = true
+                runCatching { field.set(target, path) }
+                return
             }
         }
     }
@@ -59,32 +72,49 @@ class RetroView(private val context: Context, private val compositeDisposable: C
         }
 
         val bundledSrm = targetDir.walkTopDown().firstOrNull { file ->
-            file.isFile && file.extension.equals("srm", ignoreCase = true)
+            file.isFile && file.extension.equals("srm", ignoreCase = true) && file.length() > 0L
         }
         if (bundledSrm != null) {
-            if (!storage.sram.exists()) {
+            val srmBytes = bundledSrm.readBytes()
+            initialSrmBytes = srmBytes
+            if (!storage.sram.exists() || storage.sram.length() == 0L) {
                 storage.sram.parentFile?.mkdirs()
-                bundledSrm.copyTo(storage.sram, overwrite = false)
+                storage.sram.writeBytes(srmBytes)
             }
-            val sidecarSrm = File(romFile.parentFile, "${romFile.nameWithoutExtension}.srm")
-            if (!sidecarSrm.exists()) {
-                bundledSrm.copyTo(sidecarSrm, overwrite = false)
+            val names = listOf(
+                "${romFile.nameWithoutExtension}.srm",
+                "${romFile.nameWithoutExtension.lowercase()}.srm",
+                "${romFile.nameWithoutExtension.uppercase()}.srm",
+                "${romFile.name}.srm",
+                "paprium.srm",
+                "PAPRIUM.srm"
+            ).distinct()
+            for (name in names) {
+                val dst = File(romFile.parentFile, name)
+                if (!dst.exists() || dst.length() == 0L) {
+                    dst.writeBytes(srmBytes)
+                }
             }
         }
 
         return romFile
     }
 
+    private val romFile = resolvePapriumRom()
+
     private val retroViewData = GLRetroViewData(context).apply {
         coreFilePath = "libcore.so"
-        gameFilePath = resolvePapriumRom().absolutePath
+        gameFilePath = romFile.absolutePath
+        romFile.parentFile?.absolutePath?.let { dirPath ->
+            setOptionalDir(this, listOf("savesDirectory", "saveDirectory"), dirPath)
+            setOptionalDir(this, listOf("systemDirectory"), dirPath)
+        }
         shader = GLRetroView.SHADER_SHARP
         variables = getCoreVariables()
 
-        if (storage.sram.exists()) {
-            storage.sram.inputStream().use {
-                saveRAMState = it.readBytes()
-            }
+        saveRAMState = when {
+            storage.sram.exists() && storage.sram.length() > 0L -> storage.sram.readBytes()
+            else -> initialSrmBytes
         }
     }
 
