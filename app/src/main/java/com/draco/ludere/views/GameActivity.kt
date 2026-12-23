@@ -10,6 +10,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.widget.LinearLayout
+import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -112,13 +113,6 @@ class GameActivity : AppCompatActivity() {
             setPadding(dp(4), dp(4), dp(8), dp(4))
         }
 
-        val serviceRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            addView(createPadButton("MODE", KeyEvent.KEYCODE_BUTTON_SELECT, 30, pill = true))
-            addView(createPadButton("START", KeyEvent.KEYCODE_BUTTON_START, 30, pill = true))
-        }
-
         val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -135,12 +129,38 @@ class GameActivity : AppCompatActivity() {
             addView(createPadButton("C", KeyEvent.KEYCODE_BUTTON_A, 54))
         }
 
-        root.addView(serviceRow)
         root.addView(topRow)
         root.addView(bottomRow)
 
         binding.rightContainer.removeAllViews()
         binding.rightContainer.addView(root)
+
+        val startBtn = createPadButton("START", KeyEvent.KEYCODE_BUTTON_START, 30, pill = true).apply {
+            tag = "corner_service_btn"
+            layoutParams = RelativeLayout.LayoutParams(dp(64), dp(30)).apply {
+                addRule(RelativeLayout.ALIGN_PARENT_TOP)
+                addRule(RelativeLayout.ALIGN_PARENT_LEFT)
+                setMargins(dp(18), dp(14), 0, 0)
+            }
+        }
+
+        val modeBtn = createPadButton("MODE", KeyEvent.KEYCODE_BUTTON_SELECT, 30, pill = true).apply {
+            tag = "corner_service_btn"
+            layoutParams = RelativeLayout.LayoutParams(dp(64), dp(30)).apply {
+                addRule(RelativeLayout.ALIGN_PARENT_TOP)
+                addRule(RelativeLayout.ALIGN_PARENT_RIGHT)
+                setMargins(0, dp(14), dp(18), 0)
+            }
+        }
+
+        val rootLayout = binding.root as RelativeLayout
+        for (i in rootLayout.childCount - 1 downTo 0) {
+            if (rootLayout.getChildAt(i).tag == "corner_service_btn") {
+                rootLayout.removeViewAt(i)
+            }
+        }
+        rootLayout.addView(startBtn)
+        rootLayout.addView(modeBtn)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
