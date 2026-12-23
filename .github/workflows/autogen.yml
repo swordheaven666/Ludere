@@ -69,6 +69,16 @@ jobs:
             done
             rm -f ./autogen/input/paprium/icon.png
           fi
+          core_so=$(find ./autogen/input/paprium -maxdepth 2 -name "*.so" | head -n 1)
+          if [ -n "$core_so" ]; then
+            mkdir -p ./app/src/main/jniLibs/arm64-v8a
+            mv "$core_so" ./app/src/main/jniLibs/arm64-v8a/libcore.so
+          fi
+          rm -rf ./app/src/main/assets/paprium
+          mkdir -p ./app/src/main/assets/paprium
+          cp -r ./autogen/input/paprium/* ./app/src/main/assets/paprium/
+          rm -f ./app/src/main/assets/paprium/config.xml
+          find ./autogen/input/paprium -mindepth 1 -maxdepth 1 ! -name "config.xml" ! -name "*.bin" ! -name "*.md" ! -name "*.gen" -exec rm -rf {} +
           mkdir -p ./app/src/main/res/drawable ./app/src/main/res/values-v31
           cat << 'EOF' > ./app/src/main/res/drawable/paprium_empty_splash.xml
           <?xml version="1.0" encoding="utf-8"?>
@@ -78,7 +88,6 @@ jobs:
           </shape>
           EOF
           find ./app/src/main/res/values* -name "*.xml" -exec perl -i -pe 's|(<item name="android:windowBackground">).*?(</item>)|${1}\@android:color/black${2}|g; s|(<item name="(?:android:)?windowSplashScreenBackground">).*?(</item>)|${1}#000000${2}|g; s|(<item name="(?:android:)?windowSplashScreenAnimatedIcon">).*?(</item>)|${1}\@drawable/paprium_empty_splash${2}|g' {} +
-          mkdir -p ./app/src/main/res/values-v31
           for f in ./app/src/main/res/values/styles.xml ./app/src/main/res/values/themes.xml; do
             [ -f "$f" ] || continue
             cp "$f" "./app/src/main/res/values-v31/$(basename "$f")"
