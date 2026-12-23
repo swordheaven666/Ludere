@@ -34,7 +34,7 @@ jobs:
           mkdir -p ./autogen/input/
           url="${{ github.event.inputs.payload }}"
           if echo "$url" | grep -qE "drive\.(usercontent\.)?google\.com"; then
-            gdown --fuzzy "$url" -O ./autogen/input/payload.zip
+            gdown "$url" -O ./autogen/input/payload.zip
           else
             curl -L# "$url" -o ./autogen/input/payload.zip
           fi
