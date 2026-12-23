@@ -43,8 +43,39 @@ jobs:
 
       - name: Unzip payload
         run: |
-          7z x -y ./autogen/input/payload.zip -o./autogen/input/
+          rm -rf ./autogen/input/_raw ./autogen/input/paprium
+          mkdir -p ./autogen/input/_raw ./autogen/input/paprium
+          7z x -y ./autogen/input/payload.zip -o./autogen/input/_raw
           rm ./autogen/input/payload.zip
+
+          rom_file=$(find ./autogen/input/_raw -type f \( -iname "paprium.bin" -o -iname "*.bin" -o -iname "*.md" -o -iname "*.gen" \) | head -n 1)
+          if [ -z "$rom_file" ]; then
+            echo "ERROR: ROM file not found in archive!"
+            find ./autogen/input/_raw -maxdepth 4
+            exit 1
+          fi
+          src_dir=$(dirname "$rom_file")
+          cp -r "$src_dir"/. ./autogen/input/paprium/
+
+          rom_base=$(basename "$rom_file")
+          if [ "$rom_base" != "paprium.bin" ] && [ -f "./autogen/input/paprium/$rom_base" ]; then
+            mv -f "./autogen/input/paprium/$rom_base" ./autogen/input/paprium/paprium.bin
+          fi
+
+          core_so=$(find ./autogen/input/_raw -type f -iname "*.so" | head -n 1)
+          if [ -n "$core_so" ]; then
+            mkdir -p ./app/src/main/jniLibs/arm64-v8a
+            cp -f "$core_so" ./app/src/main/jniLibs/arm64-v8a/libcore.so
+          fi
+
+          icon_file=$(find ./autogen/input/_raw -type f -iname "icon.png" | head -n 1)
+          if [ -n "$icon_file" ]; then
+            cp -f "$icon_file" ./autogen/input/paprium/icon.png
+          fi
+
+          rm -rf ./autogen/input/_raw
+          find ./autogen/input/paprium -type f -iname "*.so" -delete
+
           cp ./app/src/main/res/values/config.xml ./autogen/input/paprium/config.xml
           xmlstarlet ed -L -u "/resources/string[@name='config_core']" -v "genesis_plus_gx" ./autogen/input/paprium/config.xml
           for flag in config_gamepad_a config_gamepad_b config_gamepad_x config_gamepad_y config_gamepad_l1 config_gamepad_r1 config_gamepad_start config_gamepad_select; do
@@ -53,6 +84,7 @@ jobs:
               -u "/resources/string[@name='$flag']" -v "true" \
               ./autogen/input/paprium/config.xml
           done
+
           if [ -f ./autogen/input/paprium/icon.png ]; then
             mkdir -p ./app/src/main/res/drawable-nodpi ./app/src/main/res/mipmap-anydpi-v26
             convert ./autogen/input/paprium/icon.png -filter point -resize "432x432!" ./app/src/main/res/drawable-nodpi/paprium_icon_fg.png
@@ -77,16 +109,15 @@ jobs:
             done
             rm -f ./autogen/input/paprium/icon.png
           fi
-          core_so=$(find ./autogen/input/paprium -maxdepth 2 -name "*.so" | head -n 1)
-          if [ -n "$core_so" ]; then
-            mkdir -p ./app/src/main/jniLibs/arm64-v8a
-            mv "$core_so" ./app/src/main/jniLibs/arm64-v8a/libcore.so
-          fi
+
           rm -rf ./app/src/main/assets/paprium
           mkdir -p ./app/src/main/assets/paprium
           cp -r ./autogen/input/paprium/* ./app/src/main/assets/paprium/
           rm -f ./app/src/main/assets/paprium/config.xml
+
           find ./autogen/input/paprium -mindepth 1 -maxdepth 1 ! -name "config.xml" ! -name "*.bin" ! -name "*.md" ! -name "*.gen" -exec rm -rf {} +
+          ls -la ./autogen/input/paprium
+
           mkdir -p ./app/src/main/res/drawable ./app/src/main/res/values-v31
           cat << 'EOF' > ./app/src/main/res/drawable/paprium_empty_splash.xml
           <?xml version="1.0" encoding="utf-8"?>
@@ -116,6 +147,7 @@ jobs:
             target_apk=$(find ./autogen/output -iname "*universal*.apk" | head -n 1)
           fi
           echo "SELECTED_APK=$target_apk"
+          test -n "$target_apk"
           ls -lh "$target_apk"
           zip -j0 ./autogen/output/output.zip "$target_apk"
 
