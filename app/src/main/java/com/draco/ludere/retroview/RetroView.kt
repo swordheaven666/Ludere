@@ -11,37 +11,56 @@ import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.Variable
 import io.reactivex.disposables.CompositeDisposable
+import java.io.File
 
 class RetroView(private val context: Context, private val compositeDisposable: CompositeDisposable) {
     companion object {
         var romBytes: ByteArray? = null
     }
 
-    private val resources = context.resources
     private val storage = Storage.getInstance(context)
 
     private val _frameRendered = MutableLiveData(false)
     val frameRendered: LiveData<Boolean> = _frameRendered
 
-    private val retroViewData = GLRetroViewData(context).apply {
-        coreFilePath = "libcore.so"
-
-        /* Prepare the ROM bytes */
-        val romInputStream = context.resources.openRawResource(R.raw.rom)
-        if (resources.getBoolean(R.bool.config_load_bytes)) {
-            if (romBytes == null)
-                romBytes = romInputStream.use {it.readBytes() }
-            gameFileBytes = romBytes
-        } else {
-            if (!storage.rom.exists()) {
-                storage.rom.outputStream().use {
-                    romInputStream.copyTo(it)
+    private fun copyAssetTree(assetPath: String, outDir: File) {
+        val entries = context.assets.list(assetPath) ?: return
+        if (entries.isEmpty()) {
+            outDir.parentFile?.mkdirs()
+            context.assets.open(assetPath).use { input ->
+                outDir.outputStream().use { output ->
+                    input.copyTo(output)
                 }
             }
-
-            gameFilePath = storage.rom.absolutePath
+        } else {
+            outDir.mkdirs()
+            for (name in entries) {
+                copyAssetTree("$assetPath/$name", File(outDir, name))
+            }
         }
+    }
 
+    private fun resolvePapriumRom(): File {
+        val targetDir = File(context.filesDir, "paprium")
+        val marker = File(targetDir, ".ready")
+        if (!marker.exists()) {
+            targetDir.deleteRecursively()
+            copyAssetTree("paprium", targetDir)
+            targetDir.mkdirs()
+            marker.writeText("ok")
+        }
+        return targetDir.walkTopDown().first { file ->
+            file.isFile && (
+                file.extension.equals("bin", ignoreCase = true) ||
+                    file.extension.equals("md", ignoreCase = true) ||
+                    file.extension.equals("gen", ignoreCase = true)
+                )
+        }
+    }
+
+    private val retroViewData = GLRetroViewData(context).apply {
+        coreFilePath = "libcore.so"
+        gameFilePath = resolvePapriumRom().absolutePath
         shader = GLRetroView.SHADER_SHARP
         variables = getCoreVariables()
 
